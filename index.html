@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Quản lý hoa</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: #f3f0f7;
+    padding: 20px;
+}
+
+.container {
+    background: #e9dff3;
+    padding: 20px;
+    border-radius: 15px;
+}
+
+input, select {
+    padding: 10px;
+    border-radius: 8px;
+    border: none;
+    margin: 5px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+/* ===== CARD ===== */
+.card {
+    padding: 10px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    position: relative;
+    color: white;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+}
+
+.card.red { background: #ff4d4d; }
+.card.yellow { background: #ffcc00; color: black; }
+.card.purple { background: #a64dff; }
+
+.card img {
+    width: 60px;
+    height: 60px;
+    margin: 0 10px;
+}
+.flower-item div {
+    color: black;
+}
+
+.content {
+    padding: 12px;
+    border-radius: 10px;
+    width: 100%;
+    font-weight: bold;
+    background: transparent;
+    color: black;
+}
+
+.delete {
+    position: absolute;
+    top: 5px;
+    right: 8px;
+    cursor: pointer;
+    color: red;
+    font-weight: bold;
+}
+
+button {
+    padding: 10px 15px;
+    border: none;
+    border-radius: 10px;
+    background: #7b4cff;
+    color: white;
+    cursor: pointer;
+}
+
+/* ===== TABLE FIX ===== */
+table {
+    width: 100%;
+    margin-top: 30px;
+    border-collapse: collapse;
+    background: #111;
+    color: white;
+}
+
+th:nth-child(1),
+td:nth-child(1) {
+    width: 15%;   /* cột tên ngắn lại */
+}
+
+th:nth-child(2),
+td:nth-child(2) {
+    width: 70%;
+    text-align: left;  /* căn trái hoa */
+}
+
+td, th {
+    border: 1px solid #444;
+    padding: 10px;
+}
+
+/* flower */
+.flower-item {
+    display: inline-block;
+    margin: 5px;
+    padding: 5px;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.flower-item img {
+    width: 50px;
+    height: 50px;
+}
+
+/* .flower-item.red { background: #ffcccc; }
+.flower-item.yellow { background: #fff4cc; }
+.flower-item.purple { background: #e6ccff; } */
+.flower-item.red { 
+    background: #ffcccc; 
+    border: 2px solid #ff4d4d;   /* màu giống card đỏ */
+}
+
+.flower-item.yellow { 
+    background: #fff4cc; 
+    border: 2px solid #ffcc00;   /* màu giống card vàng */
+}
+
+.flower-item.purple { 
+    background: #e6ccff; 
+    border: 2px solid #a64dff;   /* màu giống card tím */
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🌷 Nhập hoa cho ACC</h2>
+
+<input type="text" id="acc" placeholder="Tên ACC">
+
+<hr>
+
+<h3>➕ Thêm hoa mới</h3>
+<input type="text" id="newName" placeholder="Tên hoa">
+<input type="file" id="newImg">
+
+<select id="newColor">
+    <option value="">-- Chọn phẩm --</option>
+    <option value="red">🔴 Đỏ</option>
+    <option value="yellow">🟡 Vàng</option>
+    <option value="purple">🟣 Tím</option>
+</select>
+
+<button onclick="addFlower()">Thêm hoa</button>
+
+<hr>
+
+<div class="grid" id="flowerList"></div>
+
+<button onclick="save()">💾 Lưu hoa đã chọn</button>
+
+</div>
+
+<h2>📊 Bảng kết quả</h2>
+
+<input type="text" id="search" placeholder="🔍 Tìm ACC hoặc hoa..." oninput="renderTable()">
+
+<table id="table"></table>
+
+<script>
+
+// ===== DATA =====
+let flowers = JSON.parse(localStorage.getItem("flowers")) || [];
+let data = JSON.parse(localStorage.getItem("data")) || {};
+let currentEditAcc = null;
+
+flowers = flowers.map(f => ({
+    ...f,
+    color: f.color || "yellow"
+}));
+
+const colorOrder = { red: 1, yellow: 2, purple: 3 };
+
+// ===== RENDER LIST =====
+function renderList() {
+    let html = "";
+    flowers.forEach((f, i) => {
+        html += `
+        <div class="card ${f.color}">
+            <span class="delete" onclick="deleteFlower(${i})">✖</span>
+            <input type="checkbox" value="${i}">
+            <img src="${f.img}">
+            <div class="content">${f.name}</div>
+        </div>
+        `;
+    });
+    document.getElementById("flowerList").innerHTML = html;
+}
+
+// ===== ADD =====
+function addFlower() {
+    let name = document.getElementById("newName").value;
+    let file = document.getElementById("newImg").files[0];
+    let color = document.getElementById("newColor").value;
+
+    if (!name || !file || !color) {
+        alert("Nhập đủ tên + ảnh + phẩm!");
+        return;
+    }
+
+    let reader = new FileReader();
+    reader.onload = function(e) {
+        flowers.push({ name, img: e.target.result, color });
+
+        flowers.sort((a, b) => colorOrder[a.color] - colorOrder[b.color]);
+
+        localStorage.setItem("flowers", JSON.stringify(flowers));
+        renderList();
+
+        document.getElementById("newName").value = "";
+        document.getElementById("newImg").value = "";
+        document.getElementById("newColor").value = "";
+    };
+    reader.readAsDataURL(file);
+}
+
+// ===== DELETE FLOWER =====
+function deleteFlower(index) {
+    flowers.splice(index, 1);
+    localStorage.setItem("flowers", JSON.stringify(flowers));
+    renderList();
+}
+
+// ===== SAVE =====
+function save() {
+    let acc = document.getElementById("acc").value;
+    let checked = document.querySelectorAll("input[type=checkbox]:checked");
+
+    if (!acc) return alert("Nhập ACC!");
+    if (checked.length === 0) return alert("Chọn hoa!");
+
+    if (currentEditAcc === acc) data[acc] = [];
+    else if (!data[acc]) data[acc] = [];
+
+    checked.forEach(c => data[acc].push(flowers[c.value]));
+
+    localStorage.setItem("data", JSON.stringify(data));
+    renderTable();
+
+    currentEditAcc = null;
+    document.getElementById("acc").value = "";
+    checked.forEach(c => c.checked = false);
+}
+
+// ===== EDIT =====
+function editAcc(acc) {
+    currentEditAcc = acc;
+    document.getElementById("acc").value = acc;
+
+    document.querySelectorAll("input[type=checkbox]").forEach(c => c.checked = false);
+
+    data[acc].forEach(f => {
+        let index = flowers.findIndex(x => x.name === f.name && x.img === f.img);
+        if (index !== -1) {
+            let checkbox = document.querySelector(`input[value='${index}']`);
+            if (checkbox) checkbox.checked = true;
+        }
+    });
+}
+
+// ===== DELETE ACC =====
+function deleteAcc(acc) {
+    if (confirm("Xóa ACC này?")) {
+        delete data[acc];
+        localStorage.setItem("data", JSON.stringify(data));
+        renderTable();
+    }
+}
+
+// ===== RENDER TABLE =====
+function renderTable() {
+    let table = document.getElementById("table");
+    let keyword = document.getElementById("search").value.toLowerCase();
+
+    table.innerHTML = `
+    <tr>
+        <th>Tên</th>
+        <th>Hoa</th>
+    </tr>
+    `;
+
+    for (let acc in data) {
+
+        let matchAcc = acc.toLowerCase().includes(keyword);
+
+        let matchedFlowers = data[acc].filter(f =>
+            f.name.toLowerCase().includes(keyword)
+        );
+
+        if (!matchAcc && matchedFlowers.length === 0) continue;
+
+        let row = table.insertRow();
+
+        row.insertCell(0).innerHTML = `
+            ${acc}
+            <span style="color:blue; cursor:pointer" onclick="editAcc('${acc}')">✏️</span>
+            <span style="color:red; cursor:pointer" onclick="deleteAcc('${acc}')">❌</span>
+        `;
+
+        let html = "";
+        let flowersToShow = matchAcc ? data[acc] : matchedFlowers;
+
+        flowersToShow.forEach(f => {
+            html += `
+            <div class="flower-item ${f.color}">
+                <img src="${f.img}">
+                <div>${f.name}</div>
+            </div>
+            `;
+        });
+
+        row.insertCell(1).innerHTML = html;
+    }
+}
+
+// ===== INIT =====
+renderList();
+renderTable();
+
+</script>
+
+</body>
+</html>
